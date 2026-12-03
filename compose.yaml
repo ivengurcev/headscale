@@ -1,7 +1,7 @@
 services:
   headscale:
     image: ${HEADSCALE_IMAGE:-ghcr.io/ivengurcev/headscale:v0.29.8}
-    restart: "on-failure:5"
+    restart: unless-stopped
     stop_grace_period: 35s
     environment:
       HEADSCALE_IP: ${HEADSCALE_IP:?set HEADSCALE_IP in .env}

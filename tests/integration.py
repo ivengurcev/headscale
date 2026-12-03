@@ -176,6 +176,15 @@ volumes:
         time.sleep(2)
         assert logs().count(RESTART) == 1, "identical certificate caused a restart"
 
+        # Change only the archive targets so an unintended recheck would
+        # find a different valid pair and restart Headscale.
+        for name in ("fullchain", "privkey"):
+            shutil.copyfile(archive / f"{name}1.pem", archive / f"{name}4.pem")
+        (live / "README").write_text("Unrelated lineage file\n")
+        time.sleep(2)
+        assert logs().count(RESTART) == 1, "unrelated lineage file caused a restart"
+        assert peer_certificate(port, trust) == second
+
         link(live, "fullchain", 3)
         link(live, "privkey", 3)
         wait_for(lambda: logs().count(REJECTED) == 2, "wrong IP rejected")
@@ -203,4 +212,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="headscale-test-") as directory:
         run(sys.argv[1] if len(sys.argv) > 1 else "headscale-tls:test", Path(directory))
     print("PASS: Compose volume mount, Headscale 0.29.8, STUN, TLS rotation, rejected pairs,"
-          " unchanged pair, persisted data, and SIGTERM")
+          " unchanged pair, unrelated lineage file, persisted data, and SIGTERM")
