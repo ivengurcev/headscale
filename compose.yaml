@@ -1,0 +1,39 @@
+services:
+  headscale:
+    image: ${HEADSCALE_IMAGE:-ghcr.io/ivengurcev/headscale:v0.29.8}
+    restart: "on-failure:5"
+    stop_grace_period: 35s
+    environment:
+      HEADSCALE_IP: ${HEADSCALE_IP:?set HEADSCALE_IP in .env}
+      HEADSCALE_SERVER_URL: ${HEADSCALE_SERVER_URL:?set HEADSCALE_SERVER_URL in .env}
+      HEADSCALE_LISTEN_ADDR: "0.0.0.0:8443"
+      CERTBOT_CERT_PATH: ${CERTBOT_CERT_PATH:?set CERTBOT_CERT_PATH in .env}
+      CERTBOT_KEY_PATH: ${CERTBOT_KEY_PATH:?set CERTBOT_KEY_PATH in .env}
+    ports:
+      - "8443:8443/tcp"
+      - "3478:3478/udp"
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,noexec
+    volumes:
+      - type: bind
+        source: ${HEADSCALE_CONFIG_DIR:?set HEADSCALE_CONFIG_DIR in .env}
+        target: /etc/headscale
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${HEADSCALE_DATA_DIR:?set HEADSCALE_DATA_DIR in .env}
+        target: /var/lib/headscale
+        bind:
+          create_host_path: false
+      - type: volume
+        source: certbot
+        target: /etc/letsencrypt
+        read_only: true
+        volume:
+          subpath: letsencrypt
+
+volumes:
+  certbot:
+    external: true
+    name: amnezia-admin_amnezia-admin-data
