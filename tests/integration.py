@@ -28,11 +28,16 @@ def openssl(*args):
 
 def wait_for(check, description, timeout=20):
     deadline = time.monotonic() + timeout
+    last_eof = None
     while time.monotonic() < deadline:
-        if check():
-            return
+        try:
+            if check():
+                return
+        except ssl.SSLEOFError as error:
+            # Docker can accept TCP before Headscale is listening.
+            last_eof = error
         time.sleep(0.1)
-    raise AssertionError(f"Timed out: {description}")
+    raise AssertionError(f"Timed out: {description}") from last_eof
 
 
 def issue(archive, ca, revision, ip=IP):
@@ -59,7 +64,7 @@ def peer_certificate(port, trust):
         with socket.create_connection((IP, port), timeout=1) as tcp:
             with trust.wrap_socket(tcp, server_hostname=IP) as tls_socket:
                 return tls_socket.getpeercert(binary_form=True)
-    except OSError:
+    except (ConnectionError, TimeoutError):
         return None
 
 
@@ -76,6 +81,7 @@ def run(image, root):
     openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
             "-nodes", "-subj", "/CN=Headscale integration CA", "-days", "1",
             "-addext", "basicConstraints=critical,CA:TRUE",
+            "-addext", "keyUsage=critical,keyCertSign,cRLSign",
             "-keyout", ca.with_suffix(".key"), "-out", ca)
     first = issue(archive, ca, 1)
     second = issue(archive, ca, 2)
